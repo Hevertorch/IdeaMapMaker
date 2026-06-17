@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Node extends Model
+{
+    protected $fillable = [
+        'titulo',
+        'conteudo',
+        'x',
+        'y',
+    ];
+
+    public function edgesOrigem()
+    {
+        return $this->hasMany(Edge::class, 'node_origem_id');
+    }
+
+    public function edgesDestino()
+    {
+        return $this->hasMany(Edge::class, 'node_destino_id');
+    }
+    
+}
