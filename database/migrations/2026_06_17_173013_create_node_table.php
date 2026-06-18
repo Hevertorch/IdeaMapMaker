@@ -17,6 +17,7 @@ return new class extends Migration
             $table->text('conteudo');
             $table->integer('x')->default(0); 
             $table->integer('y')->default(0);
+            $table->string('cor')->default('#F1C411');
             $table->timestamps();
         });
     }
