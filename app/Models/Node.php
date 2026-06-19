@@ -12,6 +12,8 @@ class Node extends Model
         'x',
         'y',
         'cor',
+        'altura',
+        'largura',
     ];
 
     public function edgesOrigem()

@@ -18,6 +18,8 @@ return new class extends Migration
             $table->integer('x')->default(0); 
             $table->string('cor')->default('#F1C411');
             $table->integer('y')->default(0);
+            $table->integer('largura')->default(200); 
+            $table->integer('altura')->default(150);  
             $table->timestamps();
         });
     }

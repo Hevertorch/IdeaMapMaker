@@ -13,8 +13,13 @@ return new class extends Migration
     {
         Schema::create('edges', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('node_origem_id')->constrained('nodes')->onDelete('cascade');
-            $table->foreignId('node_destino_id')->constrained('nodes')->onDelete('cascade');
+            
+            $table->foreignId('source_id')->constrained('nodes')->onDelete('cascade');
+            $table->string('source_port')->default('right'); 
+            
+            $table->foreignId('target_id')->constrained('nodes')->onDelete('cascade');
+            $table->string('target_port')->default('left');
+
             $table->timestamps();
         });
     }
