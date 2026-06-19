@@ -93,6 +93,7 @@ const criarNode = async () => {
   const novoNode = {
     titulo: "Nova Ideia",
     conteudo: "Clique para editar o texto...",
+    cor: "#F1C411",
     x: Math.floor(Math.random() * 400) + 100,
     y: Math.floor(Math.random() * 300) + 100
   };

@@ -18,8 +18,9 @@ class QuadroController extends Controller
         'nodes' => $nodes,
         'edges' => $edges,
         ]);
-
     }
+
+
 
     public function storeNode(Request $request)
     {
@@ -28,20 +29,41 @@ class QuadroController extends Controller
         $node->conteudo = $request->conteudo;
         $node->x = $request->x;
         $node->y = $request->y;
+        
+        if ($request->has('cor')) {
+            $node->cor = $request->cor; 
+        }
+        
         $node->save();
-
-    return response()->json(['message' => 'Node criado com sucesso']);       
+        return response()->json(['message' => 'Node criado com sucesso']);
     }
+
+
 
     public function storeEdge(Request $request)
     {
         
     }
 
+
+
     public function updateNode(Request $request, $id)
     {
+        $node = Node::find($id);
+        if (!$node) {
+            return response()->json(['message' => 'Node não encontrado'], 404);
+        }
+        $node->titulo = $request->titulo;
+        $node->conteudo = $request->conteudo;
+        $node->x = $request->x;
+        $node->y = $request->y;
+        $node->cor = $request->cor;
+        $node->save();
+        return response()->json(['message' => 'Node atualizado com sucesso']);
 
     }
+
+
 
     public function destroyNode(Request $request, $id)
     {

@@ -11,6 +11,7 @@ class Node extends Model
         'conteudo',
         'x',
         'y',
+        'cor',
     ];
 
     public function edgesOrigem()
