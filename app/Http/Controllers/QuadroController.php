@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Node;
+use App\Models\Desenho;
 use App\Models\Edge;
 
 class QuadroController extends Controller
@@ -12,11 +13,14 @@ class QuadroController extends Controller
     {
         $nodes = Node::all();
         $edges = Edge::all();
+        $Desenho = Desenho::all();
 
         return response()->json([
 
         'nodes' => $nodes,
         'edges' => $edges,
+        'Desenho' => $Desenho,
+        
         ]);
     }
 
@@ -84,6 +88,7 @@ class QuadroController extends Controller
     {
         Edge::query()->delete();
         Node::query()->delete();
+        Desenho::query()->delete();
         return response()->json(['message' => 'Quadro limpo com sucesso']);
     }
 
@@ -115,4 +120,30 @@ public function destroyEdge($id)
         }
         return response()->json(['message' => 'Ligação apagada com sucesso']);
     }
+
+
+    
+///////////////////////////////////////////////////////////////////////////
+/////////////////////////////// Desenho /////////////////////////////////
+//////////////////////////////////////////////////////////////////////////
+
+public function storeDesenho(Request $request)
+{
+    $desenho = new Desenho();
+    $desenho->cor = $request->cor;
+    $desenho->points = $request->points; 
+    $desenho->save();
+
+    return response()->json(['message' => 'Desenho criado', 'desenho' => $desenho]);
+}
+
+public function destroyDesenho($id)
+    {
+        $desenho = Desenho::find($id);
+        if ($desenho) {
+            $desenho->delete();
+        }
+        return response()->json(['message' => 'Desenho apagado com sucesso']);
+    }
+
 }

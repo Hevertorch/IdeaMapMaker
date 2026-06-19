@@ -18,3 +18,6 @@ Route::delete('/quadro/node/{id}', [QuadroController::class, 'destroyNode'])->na
 Route::post('/quadro/edge', [QuadroController::class, 'storeEdge'])->name('storeEdge');
 Route::delete('/quadro/edge/{id}', [QuadroController::class, 'destroyEdge'])->name('destroyEdge');
 route::post('/quadro/limpar', [QuadroController::class, 'limparQuadro'])->name('limparQuadro');
+
+Route::post('/quadro/desenho', [QuadroController::class, 'storeDesenho']);
+Route::delete('/quadro/desenho/{id}', [QuadroController::class, 'destroyDesenho']);
