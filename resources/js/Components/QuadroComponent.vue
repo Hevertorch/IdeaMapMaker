@@ -11,16 +11,46 @@
        @wheel.prevent="onWheel"
        style="width: 100vw; height: 100vh; background: #2c3e50; position: relative; overflow: hidden;">
     
-    <div class="toolbar" @mousedown.stop style="position: absolute; top: 20px; left: 20px; z-index: 9999; display: flex; gap: 10px;">
-      <button @click="criarNode" class="btn-ui">+ Nova Nota</button>
-      <button @click="LimparTela" class="btn-ui btn-danger">Limpar 🗑️</button>
-      <!-- Mostrar o link atual -->
-      <div style="background: rgba(0,0,0,0.5); color: white; padding: 10px; border-radius: 5px; display: flex; align-items: center; font-family: monospace;">
-        Link: /q/{{ codigoQuadro }}
+    <!-- OVERLAY E SIDEBAR DO HISTÓRICO -->
+    <div v-if="mostrarSidebar" class="overlay" @click="mostrarSidebar = false"></div>
+    <div class="side-panel" :class="{ 'open': mostrarSidebar }">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <h2 style="margin:0; font-size:1.2em;">📚 Meus Mapas</h2>
+        <button @click="mostrarSidebar = false" style="background:transparent; border:none; color:white; font-size:1.5em; cursor:pointer;">&times;</button>
+      </div>
+
+      <button @click="criarNovoMapa" class="btn-ui" style="width:100%; margin-bottom:20px; background:#2ecc71; border-color:#27ae60;">+ Criar Novo Mapa</button>
+
+      <div style="flex-grow:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding-right: 5px;">
+        <div v-for="mapa in historicoMapas" :key="mapa.codigo" class="historico-item">
+          <div style="cursor:pointer; flex-grow:1;" @click="irParaMapa(mapa.codigo)">
+            <div style="font-weight:bold; color: #3498db;">
+              Quadro {{ mapa.codigo }} 
+              <span v-if="mapa.codigo === codigoQuadro" style="font-size: 0.7em; background: #f39c12; color: white; padding: 2px 5px; border-radius: 3px; margin-left: 5px;">Atual</span>
+            </div>
+            <div style="font-size:0.8em; color:#bdc3c7;">Acessado: {{ mapa.data }}</div>
+          </div>
+          <button @click="removerDoHistorico(mapa.codigo)" style="background:transparent; border:none; color:#e74c3c; cursor:pointer; font-size: 1.2em;" title="Remover do histórico">🗑️</button>
+        </div>
+        
+        <div v-if="historicoMapas.length === 0" style="text-align:center; color:#7f8c8d; margin-top:20px;">
+          Nenhum mapa salvo no histórico.
+        </div>
       </div>
     </div>
 
-    <div class="tools-panel" @mousedown.stop style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; gap: 10px; background: #1a252f; padding: 10px; border-radius: 10px; box-shadow: 0px 5px 15px rgba(0,0,0,0.5);">
+    <!-- TOOLBAR PRINCIPAL -->
+    <div class="toolbar" @mousedown.stop style="position: absolute; top: 20px; left: 20px; z-index: 999; display: flex; gap: 10px;">
+      <button @click="mostrarSidebar = true" class="btn-ui" style="background: #34495e; border-color: #2c3e50;">☰ Menu</button>
+      <button @click="criarNode" class="btn-ui">+ Nova Nota</button>
+      <button @click="LimparTela" class="btn-ui btn-danger">Limpar 🗑️</button>
+      <div style="background: rgba(0,0,0,0.5); color: white; padding: 10px; border-radius: 5px; display: flex; align-items: center; font-family: monospace;">
+        /q/{{ codigoQuadro }}
+      </div>
+    </div>
+
+    <!-- PAINEL DE FERRAMENTAS INFERIOR -->
+    <div class="tools-panel" @mousedown.stop style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 999; display: flex; gap: 10px; background: #1a252f; padding: 10px; border-radius: 10px; box-shadow: 0px 5px 15px rgba(0,0,0,0.5);">
       <button @click="toggleCaneta" :class="{'ativo': modoCaneta}" class="btn-tool">✏️ Caneta</button>
       <button @click="toggleBorracha" :class="{'ativo': modoBorracha}" class="btn-tool">🧼 Borracha</button>
       
@@ -30,6 +60,7 @@
       <button @click="resetarCamera" class="btn-tool">Recentralizar</button>
     </div>
 
+    <!-- ÁREA DO QUADRO (SVG e Nodes) -->
     <div class="board" :style="{ 
           transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`, 
           transformOrigin: '0 0',
@@ -107,10 +138,42 @@
 import { ref, onMounted, onUnmounted, nextTick, computed } from 'vue';
 import axios from 'axios';
 
-// Captura o código da URL (ex: meumapmaker.com/q/aB7x9K -> aB7x9K)
-const codigoQuadro = typeof window !== 'undefined' 
-    ? window.location.pathname.split('/').pop() 
-    : '';
+// Proteção SSR: Pega o código da URL apenas se estiver no navegador
+const codigoQuadro = typeof window !== 'undefined' ? window.location.pathname.split('/').pop() : '';
+
+
+const mostrarSidebar = ref(false);
+const historicoMapas = ref([]);
+
+const atualizarHistorico = () => {
+  if (!codigoQuadro) return;
+  
+  let historico = JSON.parse(localStorage.getItem('mapmaker_historico') || '[]');
+  
+ 
+  historico = historico.filter(m => m.codigo !== codigoQuadro);
+  
+  
+  historico.unshift({
+    codigo: codigoQuadro,
+    data: new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute:'2-digit' })
+  });
+  
+  
+  localStorage.setItem('mapmaker_historico', JSON.stringify(historico));
+  historicoMapas.value = historico;
+};
+
+const removerDoHistorico = (codigo) => {
+  let historico = JSON.parse(localStorage.getItem('mapmaker_historico') || '[]');
+  historico = historico.filter(m => m.codigo !== codigo);
+  localStorage.setItem('mapmaker_historico', JSON.stringify(historico));
+  historicoMapas.value = historico;
+};
+
+const criarNovoMapa = () => { window.location.href = `/`; };
+const irParaMapa = (codigo) => { window.location.href = `/q/${codigo}`; };
+// --------------------------------------------------
 
 const nodes = ref([]);
 const edges = ref([]); 
@@ -162,6 +225,9 @@ const resetarCamera = () => { zoom.value = 1; pan.value = { x: 0, y: 0 }; };
 const iniciarPan = (e) => { isPanning.value = true; startPan.x = e.clientX - pan.value.x; startPan.y = e.clientY - pan.value.y; };
 
 const onContainerMouseDown = (e) => {
+ 
+  if (mostrarSidebar.value) return; 
+
   if (e.button === 1 || espacoPressionado.value) { iniciarPan(e); return; }
   if (modoCaneta.value && e.button === 0) {
     desenhoAtual.value = { id: 'temp_draw_' + Date.now(), cor: corCaneta.value, points: [getPosicaoMundo(e.clientX, e.clientY)] };
@@ -186,11 +252,7 @@ const onMouseUpGlobal = () => {
     desenhos.value.push(novoDesenho);
     desenhoAtual.value = null;
 
-    // O SEGREDO AQUI: Transforma o Array em String para não bugar o banco de dados
-    const payloadDesenho = {
-        cor: novoDesenho.cor,
-        points: JSON.stringify(novoDesenho.points)
-    };
+    const payloadDesenho = { cor: novoDesenho.cor, points: JSON.stringify(novoDesenho.points) };
 
     axios.post(`/quadro/${codigoQuadro}/desenho`, payloadDesenho).then(resposta => {
       if (resposta.data.desenho?.id) { 
@@ -212,7 +274,6 @@ const interagirComDesenho = async (id) => {
   try { await axios.delete(`/quadro/desenho/${id}`); } catch (error) { carregarDados(); }
 };
 
-// Função de formatação protege contra falhas caso venha string em vez de array
 const formatarPontos = (points) => {
   if (!points || !Array.isArray(points)) return '';
   return points.map(p => `${p.x},${p.y}`).join(' ');
@@ -222,15 +283,20 @@ const onKeyDown = (e) => { if (e.code === 'Space' && e.target.tagName !== 'INPUT
 const onKeyUp = (e) => { if (e.code === 'Space') espacoPressionado.value = false; };
 
 onMounted(() => {
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
-  carregarDados();
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    atualizarHistorico(); 
+    carregarDados();      
+  }
 });
 
 onUnmounted(() => {
-  window.removeEventListener('keydown', onKeyDown);
-  window.removeEventListener('keyup', onKeyUp);
-  if (resizeObserver) resizeObserver.disconnect();
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keyup', onKeyUp);
+    if (resizeObserver) resizeObserver.disconnect();
+  }
 });
 
 const startDrag = (event, node) => {
@@ -326,16 +392,13 @@ const carregarDados = async () => {
       nodes.value = response.data.nodes; 
       edges.value = response.data.edges || []; 
       
-      // Transforma de volta a String em Array
       desenhos.value = response.data.desenhos ? response.data.desenhos.map(d => ({ 
           ...d, 
           points: typeof d.points === 'string' ? JSON.parse(d.points) : d.points 
       })) : [];
 
       nextTick(() => { setupResizeObserver(); });
-  } catch (e) {
-      console.error("Erro ao carregar dados", e);
-  }
+  } catch (e) { console.error("Erro ao carregar dados", e); }
 };
 
 const criarNode = async () => {
@@ -356,6 +419,14 @@ const deletarNode = async (nodeId) => { nodes.value = nodes.value.filter(n => n.
 </script>
 
 <style scoped>
+/* --- ESTILOS DA SIDEBAR --- */
+.overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.6); z-index: 99998; backdrop-filter: blur(2px); }
+.side-panel { position: fixed; top: 0; left: 0; width: 320px; height: 100vh; background: #1a252f; z-index: 99999; transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 5px 0 25px rgba(0,0,0,0.5); display: flex; flex-direction: column; padding: 20px; color: white; transform: translateX(-100%); }
+.side-panel.open { transform: translateX(0); }
+.historico-item { background: #2c3e50; padding: 12px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; transition: all 0.2s; border: 1px solid transparent; }
+.historico-item:hover { background: #34495e; border-color: #3498db; transform: translateY(-2px); box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+
+/* --- ESTILOS DO QUADRO --- */
 .cursor-grab { cursor: grab !important; }
 .cursor-grabbing { cursor: grabbing !important; }
 .cursor-crosshair { cursor: crosshair !important; }
