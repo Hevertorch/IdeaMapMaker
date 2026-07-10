@@ -9,9 +9,12 @@ class Edge extends Model
     
 
 protected $fillable = [
-        'node_origem_id',
-        'node_destino_id',
-    ];
+'source_id', 
+'source_port', 
+'target_id', 
+'target_port',
+'quadro_id',
+];
 
     public function nodeOrigem()
     {
