@@ -386,9 +386,6 @@ const setupResizeObserver = () => {
   document.querySelectorAll('.post-it').forEach(el => resizeObserver.observe(el));
 };
 
-let draggedNode = null;
-let offset = { x: 0, y: 0 };
-
 const corDoTexto = (hexCor) => {
   if (!hexCor) return '#000000'; // Prevenção de erro
   
