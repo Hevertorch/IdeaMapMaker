@@ -11,10 +11,12 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('Desenho', function (Blueprint $table) {
+        // O Laravel exige plural minúsculo: "desenhos"
+        Schema::create('desenhos', function (Blueprint $table) {
+            $table->id(); // O ID deve ser sempre o primeiro!
+            $table->foreignId('quadro_id')->constrained('quadros')->onDelete('cascade');
             $table->string('cor');
-            $table->json('points');
-            $table->id();
+            $table->text('points'); // Mudamos de json para text para o SQLite não falhar
             $table->timestamps();
         });
     }
@@ -24,6 +26,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('Desenho');
+        Schema::dropIfExists('desenhos');
     }
 };

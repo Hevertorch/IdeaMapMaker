@@ -12,7 +12,8 @@ protected $fillable = [
 'source_id', 
 'source_port', 
 'target_id', 
-'target_port'
+'target_port',
+'quadro_id',
 ];
 
     public function nodeOrigem()

@@ -7,11 +7,12 @@ use Illuminate\Database\Eloquent\Model;
 class Desenho extends Model
 {
    protected $fillable = [
+        'quadro_id',
         'cor',
         'points',
     ];
 
-    protected $casts = [
-        'points' => 'array',
-    ];
+    //rotected $casts = [
+      //  'points' => 'array',
+    //];
 }

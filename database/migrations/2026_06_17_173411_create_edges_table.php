@@ -20,6 +20,7 @@ return new class extends Migration
             $table->foreignId('target_id')->constrained('nodes')->onDelete('cascade');
             $table->string('target_port')->default('left');
 
+            $table->foreignId('quadro_id')->constrained('quadros')->onDelete('cascade');
             $table->timestamps();
         });
     }

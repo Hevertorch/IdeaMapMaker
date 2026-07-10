@@ -14,6 +14,8 @@ class Node extends Model
         'cor',
         'altura',
         'largura',
+        'zindex',
+        'quadro_id',
     ];
 
     public function edgesOrigem()

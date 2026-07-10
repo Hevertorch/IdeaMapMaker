@@ -14,10 +14,13 @@
     <div class="toolbar" @mousedown.stop style="position: absolute; top: 20px; left: 20px; z-index: 9999; display: flex; gap: 10px;">
       <button @click="criarNode" class="btn-ui">+ Nova Nota</button>
       <button @click="LimparTela" class="btn-ui btn-danger">Limpar 🗑️</button>
+      <!-- Mostrar o link atual -->
+      <div style="background: rgba(0,0,0,0.5); color: white; padding: 10px; border-radius: 5px; display: flex; align-items: center; font-family: monospace;">
+        Link: /q/{{ codigoQuadro }}
+      </div>
     </div>
 
     <div class="tools-panel" @mousedown.stop style="position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; gap: 10px; background: #1a252f; padding: 10px; border-radius: 10px; box-shadow: 0px 5px 15px rgba(0,0,0,0.5);">
-      <!-- Botões Toggle Mútuos -->
       <button @click="toggleCaneta" :class="{'ativo': modoCaneta}" class="btn-tool">✏️ Caneta</button>
       <button @click="toggleBorracha" :class="{'ativo': modoBorracha}" class="btn-tool">🧼 Borracha</button>
       
@@ -34,30 +37,23 @@
       }">
 
       <svg style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible;">
-        
-        <!-- Desenho -->
-        <g v-for="desenho in Desenho" :key="desenho.id"
+        <g v-for="desenho in desenhos" :key="desenho.id"
            style="pointer-events: stroke; cursor: pointer;"
            @mousedown.stop.prevent="interagirComDesenho(desenho.id)"
            @mouseenter="hoverDesenho = desenho.id"
            @mouseleave="hoverDesenho = null">
-          <!-- Hitbox mais grossa para não ser difícil acertar na borracha -->
           <polyline :points="formatarPontos(desenho.points)"
                     fill="none" stroke="transparent" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
-          <!-- Linha Visual do Desenho -->
           <polyline :points="formatarPontos(desenho.points)"
                     fill="none" 
                     :stroke="(hoverDesenho === desenho.id && modoBorracha) ? '#e74c3c' : desenho.cor" 
                     stroke-width="4" stroke-linecap="round" stroke-linejoin="round" 
                     style="transition: stroke 0.2s ease;" />
         </g>
-
-        <!-- Desenho a ser feito agora -->
         <polyline v-if="desenhoAtual"
                   :points="formatarPontos(desenhoAtual.points)"
                   fill="none" :stroke="corCaneta" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
 
-        <!-- LIGAÇÕES / CABOS -->
         <g v-for="edge in edges" :key="edge.id"
            style="pointer-events: stroke; cursor: grab;"
            @mousedown.stop.prevent="pegarCaboExistente(edge, $event)"
@@ -69,7 +65,6 @@
         <path v-if="ligacaoEmProgresso" :d="calcularCaminhoEmProgresso()" fill="none" stroke="#f39c12" stroke-width="3" stroke-dasharray="5,5" stroke-linecap="round" />
       </svg>
 
-      <!-- NODES -->
       <div v-for="node in nodes" :key="node.id" 
            class="node-wrapper"
            :class="{ 'selecionado': nodeSelecionado === node.id }"
@@ -112,9 +107,14 @@
 import { ref, onMounted, onUnmounted, nextTick, computed } from 'vue';
 import axios from 'axios';
 
+// Captura o código da URL (ex: meumapmaker.com/q/aB7x9K -> aB7x9K)
+const codigoQuadro = typeof window !== 'undefined' 
+    ? window.location.pathname.split('/').pop() 
+    : '';
+
 const nodes = ref([]);
 const edges = ref([]); 
-const Desenho = ref([]); 
+const desenhos = ref([]); 
 let zIndexGlobal = 1;
 let resizeObserver = null;
 let resizeTimeout = null; 
@@ -137,30 +137,17 @@ const hoverEdge = ref(null);
 let draggedNode = null;
 let offset = { x: 0, y: 0 };
 
-const toggleCaneta = () => {
-  modoCaneta.value = !modoCaneta.value;
-  if (modoCaneta.value) modoBorracha.value = false;
-};
-
-const toggleBorracha = () => {
-  modoBorracha.value = !modoBorracha.value;
-  if (modoBorracha.value) modoCaneta.value = false;
-};
+const toggleCaneta = () => { modoCaneta.value = !modoCaneta.value; if (modoCaneta.value) modoBorracha.value = false; };
+const toggleBorracha = () => { modoBorracha.value = !modoBorracha.value; if (modoBorracha.value) modoCaneta.value = false; };
 
 const cursorAtual = computed(() => {
   if (espacoPressionado.value || isPanning.value) return isPanning.value ? 'cursor-grabbing' : 'cursor-grab';
   if (modoBorracha.value) return 'cursor-pointer'; 
-  if (modoCaneta.value) return 'cursor-crosshair';
-  if (ligacaoEmProgresso.value) return 'cursor-crosshair';
+  if (modoCaneta.value || ligacaoEmProgresso.value) return 'cursor-crosshair';
   return 'cursor-default';
 });
 
-const getPosicaoMundo = (clientX, clientY) => {
-  return {
-    x: (clientX - pan.value.x) / zoom.value,
-    y: (clientY - pan.value.y) / zoom.value
-  };
-};
+const getPosicaoMundo = (clientX, clientY) => ({ x: (clientX - pan.value.x) / zoom.value, y: (clientY - pan.value.y) / zoom.value });
 
 const onWheel = (e) => {
   const fatorZoom = e.deltaY > 0 ? 0.9 : 1.1; 
@@ -170,105 +157,64 @@ const onWheel = (e) => {
   zoom.value = novoZoom;
 };
 
-const resetarCamera = () => {
-  zoom.value = 1;
-  pan.value = { x: 0, y: 0 };
-};
+const resetarCamera = () => { zoom.value = 1; pan.value = { x: 0, y: 0 }; };
 
-const iniciarPan = (e) => {
-  isPanning.value = true;
-  startPan.x = e.clientX - pan.value.x;
-  startPan.y = e.clientY - pan.value.y;
-};
+const iniciarPan = (e) => { isPanning.value = true; startPan.x = e.clientX - pan.value.x; startPan.y = e.clientY - pan.value.y; };
 
 const onContainerMouseDown = (e) => {
-  if (e.button === 1 || espacoPressionado.value) {
-    iniciarPan(e);
-    return;
-  }
-
+  if (e.button === 1 || espacoPressionado.value) { iniciarPan(e); return; }
   if (modoCaneta.value && e.button === 0) {
-    desenhoAtual.value = {
-      id: 'temp_draw_' + Date.now(),
-      cor: corCaneta.value,
-      points: [getPosicaoMundo(e.clientX, e.clientY)]
-    };
+    desenhoAtual.value = { id: 'temp_draw_' + Date.now(), cor: corCaneta.value, points: [getPosicaoMundo(e.clientX, e.clientY)] };
     return;
   }
-
   nodeSelecionado.value = null; 
 };
 
 const onMouseMoveGlobal = (e) => {
-  if (isPanning.value) {
-    pan.value.x = e.clientX - startPan.x;
-    pan.value.y = e.clientY - startPan.y;
-    return;
-  }
-
-  if (desenhoAtual.value) {
-    desenhoAtual.value.points.push(getPosicaoMundo(e.clientX, e.clientY));
-    return;
-  }
-
-  if (draggedNode) {
-    draggedNode.x = (e.clientX - offset.x - pan.value.x) / zoom.value;
-    draggedNode.y = (e.clientY - offset.y - pan.value.y) / zoom.value;
-  }
-
-  if (ligacaoEmProgresso.value) {
-    ligacaoEmProgresso.value.mouseX = getPosicaoMundo(e.clientX, e.clientY).x;
-    ligacaoEmProgresso.value.mouseY = getPosicaoMundo(e.clientX, e.clientY).y;
-  }
+  if (isPanning.value) { pan.value.x = e.clientX - startPan.x; pan.value.y = e.clientY - startPan.y; return; }
+  if (desenhoAtual.value) { desenhoAtual.value.points.push(getPosicaoMundo(e.clientX, e.clientY)); return; }
+  if (draggedNode) { draggedNode.x = (e.clientX - offset.x - pan.value.x) / zoom.value; draggedNode.y = (e.clientY - offset.y - pan.value.y) / zoom.value; }
+  if (ligacaoEmProgresso.value) { ligacaoEmProgresso.value.mouseX = getPosicaoMundo(e.clientX, e.clientY).x; ligacaoEmProgresso.value.mouseY = getPosicaoMundo(e.clientX, e.clientY).y; }
 };
 
 const onMouseUpGlobal = () => {
   isPanning.value = false;
-
-  if (draggedNode) {
-    atualizarNode(draggedNode);
-    draggedNode = null;
-  }
-
+  if (draggedNode) { atualizarNode(draggedNode); draggedNode = null; }
+  
   if (desenhoAtual.value) {
     const novoDesenho = desenhoAtual.value;
-    Desenho.value.push(novoDesenho);
+    desenhos.value.push(novoDesenho);
     desenhoAtual.value = null;
 
-    // Salvar o desenho permanentemente!
-    axios.post('/quadro/desenho', novoDesenho).then(resposta => {
-      if (resposta.data.desenho?.id) {
-        const d = Desenho.value.find(x => x.id === novoDesenho.id);
-        if (d) d.id = resposta.data.desenho.id;
+    // O SEGREDO AQUI: Transforma o Array em String para não bugar o banco de dados
+    const payloadDesenho = {
+        cor: novoDesenho.cor,
+        points: JSON.stringify(novoDesenho.points)
+    };
+
+    axios.post(`/quadro/${codigoQuadro}/desenho`, payloadDesenho).then(resposta => {
+      if (resposta.data.desenho?.id) { 
+        const d = desenhos.value.find(x => x.id === novoDesenho.id); 
+        if (d) d.id = resposta.data.desenho.id; 
       }
-    }).catch(error => {
-      console.error("Erro ao salvar desenho:", error);
-      Desenho.value = Desenho.value.filter(x => x.id !== novoDesenho.id);
+    }).catch((err) => {
+        console.error(err);
+        desenhos.value = desenhos.value.filter(x => x.id !== novoDesenho.id);
     });
   }
-
-  if (ligacaoEmProgresso.value) {
-    ligacaoEmProgresso.value = null;
-  }
+  if (ligacaoEmProgresso.value) ligacaoEmProgresso.value = null;
 };
 
 const interagirComDesenho = async (id) => {
   if (!modoBorracha.value || String(id).startsWith('temp_')) return;
-
-  // Apaga imediatamente da tela
-  Desenho.value = Desenho.value.filter(d => d.id !== id);
+  desenhos.value = desenhos.value.filter(d => d.id !== id);
   hoverDesenho.value = null;
-
-  try {
-    // Comunica ao Laravel para apagar do DB
-    await axios.delete(`/quadro/desenho/${id}`);
-  } catch (error) {
-    console.error("Erro ao apagar desenho:", error);
-    carregarDados();
-  }
+  try { await axios.delete(`/quadro/desenho/${id}`); } catch (error) { carregarDados(); }
 };
 
+// Função de formatação protege contra falhas caso venha string em vez de array
 const formatarPontos = (points) => {
+  if (!points || !Array.isArray(points)) return '';
   return points.map(p => `${p.x},${p.y}`).join(' ');
 };
 
@@ -288,8 +234,7 @@ onUnmounted(() => {
 });
 
 const startDrag = (event, node) => {
-  selecionarNode(node);
-  draggedNode = node;
+  selecionarNode(node); draggedNode = node;
   offset.x = event.clientX - (node.x * zoom.value + pan.value.x);
   offset.y = event.clientY - (node.y * zoom.value + pan.value.y);
 };
@@ -297,60 +242,39 @@ const startDrag = (event, node) => {
 const LimparTela = async () => {
   if (confirm("Tem certeza que deseja limpar o quadro? Esta ação não pode ser desfeita.")) {
     try {
-      await axios.post('/quadro/limpar');
-      nodes.value = [];
-      edges.value = [];
-      Desenho.value = [];
+      await axios.post(`/quadro/${codigoQuadro}/limpar`); 
+      nodes.value = []; edges.value = []; desenhos.value = [];
     } catch (error) { console.error(error); }
   }
 };
 
 const getPosicaoPorta = (nodeId, port) => {
-  const node = nodes.value.find(n => n.id == nodeId);
-  if (!node) return { x: 0, y: 0 };
-  const w = node.largura || 200;
-  const h = node.altura || 150;
+  const node = nodes.value.find(n => n.id == nodeId); if (!node) return { x: 0, y: 0 };
+  const w = node.largura || 200; const h = node.altura || 150;
   switch(port) {
-    case 'top': return { x: node.x + w/2, y: node.y };
-    case 'bottom': return { x: node.x + w/2, y: node.y + h };
-    case 'left': return { x: node.x, y: node.y + h/2 };
-    case 'right': return { x: node.x + w, y: node.y + h/2 };
-    default: return { x: node.x, y: node.y };
+    case 'top': return { x: node.x + w/2, y: node.y }; case 'bottom': return { x: node.x + w/2, y: node.y + h };
+    case 'left': return { x: node.x, y: node.y + h/2 }; case 'right': return { x: node.x + w, y: node.y + h/2 }; default: return { x: node.x, y: node.y };
   }
 };
 
 const desenharCurva = (x1, y1, p1, x2, y2, p2) => {
-  const curvatura = 80; 
-  let cx1 = x1, cy1 = y1, cx2 = x2, cy2 = y2;
-  if (p1 === 'top') cy1 -= curvatura; if (p1 === 'bottom') cy1 += curvatura;
-  if (p1 === 'left') cx1 -= curvatura; if (p1 === 'right') cx1 += curvatura;
-  if (p2 === 'top') cy2 -= curvatura; if (p2 === 'bottom') cy2 += curvatura;
-  if (p2 === 'left') cx2 -= curvatura; if (p2 === 'right') cx2 += curvatura;
+  const c = 80; let cx1 = x1, cy1 = y1, cx2 = x2, cy2 = y2;
+  if (p1 === 'top') cy1 -= c; if (p1 === 'bottom') cy1 += c; if (p1 === 'left') cx1 -= c; if (p1 === 'right') cx1 += c;
+  if (p2 === 'top') cy2 -= c; if (p2 === 'bottom') cy2 += c; if (p2 === 'left') cx2 -= c; if (p2 === 'right') cx2 += c;
   return `M ${x1} ${y1} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${x2} ${y2}`;
 };
 
-const calcularCaminhoCurvo = (sourceId, sourcePort, targetId, targetPort) => {
-  const p1 = getPosicaoPorta(sourceId, sourcePort);
-  const p2 = getPosicaoPorta(targetId, targetPort);
-  return desenharCurva(p1.x, p1.y, sourcePort, p2.x, p2.y, targetPort);
-};
+const calcularCaminhoCurvo = (sourceId, sourcePort, targetId, targetPort) => desenharCurva(getPosicaoPorta(sourceId, sourcePort).x, getPosicaoPorta(sourceId, sourcePort).y, sourcePort, getPosicaoPorta(targetId, targetPort).x, getPosicaoPorta(targetId, targetPort).y, targetPort);
+const calcularCaminhoEmProgresso = () => desenharCurva(getPosicaoPorta(ligacaoEmProgresso.value.sourceId, ligacaoEmProgresso.value.sourcePort).x, getPosicaoPorta(ligacaoEmProgresso.value.sourceId, ligacaoEmProgresso.value.sourcePort).y, ligacaoEmProgresso.value.sourcePort, ligacaoEmProgresso.value.mouseX || 0, ligacaoEmProgresso.value.mouseY || 0, null);
 
-const calcularCaminhoEmProgresso = () => {
-  if (!ligacaoEmProgresso.value) return '';
-  const p1 = getPosicaoPorta(ligacaoEmProgresso.value.sourceId, ligacaoEmProgresso.value.sourcePort);
-  return desenharCurva(p1.x, p1.y, ligacaoEmProgresso.value.sourcePort, ligacaoEmProgresso.value.mouseX || 0, ligacaoEmProgresso.value.mouseY || 0, null);
-};
-
-const iniciarLigacao = (nodeId, port, event) => {
-  ligacaoEmProgresso.value = { sourceId: nodeId, sourcePort: port, mouseX: getPosicaoMundo(event.clientX, event.clientY).x, mouseY: getPosicaoMundo(event.clientX, event.clientY).y };
-};
+const iniciarLigacao = (nodeId, port, event) => ligacaoEmProgresso.value = { sourceId: nodeId, sourcePort: port, mouseX: getPosicaoMundo(event.clientX, event.clientY).x, mouseY: getPosicaoMundo(event.clientX, event.clientY).y };
 
 const finalizarLigacao = async (nodeId, port) => {
   if (ligacaoEmProgresso.value && ligacaoEmProgresso.value.sourceId !== nodeId) {
     const novaEdge = { id: 'temp_edge_' + Date.now(), source_id: ligacaoEmProgresso.value.sourceId, source_port: ligacaoEmProgresso.value.sourcePort, target_id: nodeId, target_port: port };
     edges.value.push(novaEdge);
     try {
-      const resposta = await axios.post('/quadro/edge', novaEdge);
+      const resposta = await axios.post(`/quadro/${codigoQuadro}/edge`, novaEdge);
       if (resposta.data.edge?.id) edges.value.find(e => e.id === novaEdge.id).id = resposta.data.edge.id;
     } catch (error) { edges.value = edges.value.filter(e => e.id !== novaEdge.id); }
   }
@@ -359,8 +283,7 @@ const finalizarLigacao = async (nodeId, port) => {
 
 const deletarEdge = async (edgeId) => {
   if (String(edgeId).startsWith('temp_')) return; 
-  edges.value = edges.value.filter(e => e.id !== edgeId);
-  hoverEdge.value = null;
+  edges.value = edges.value.filter(e => e.id !== edgeId); hoverEdge.value = null;
   try { await axios.delete(`/quadro/edge/${edgeId}`); } catch (error) { carregarDados(); }
 };
 
@@ -371,38 +294,26 @@ const pegarCaboExistente = (edge, event) => {
 
 const selecionarNode = (node) => {
   if (modoCaneta.value || modoBorracha.value || espacoPressionado.value) return;
-  nodeSelecionado.value = node.id;
-  zIndexGlobal++;
-  node.zIndex = zIndexGlobal;
+  nodeSelecionado.value = node.id; node.zIndex = ++zIndexGlobal;
 };
 
 const corDoTexto = (hexCor) => {
   if (!hexCor) return '#000000';
   const hex = hexCor.replace('#', '');
-  const r = parseInt(hex.substring(0, 2), 16);
-  const g = parseInt(hex.substring(2, 4), 16);
-  const b = parseInt(hex.substring(4, 6), 16);
-  const luminosidade = ((r * 299) + (g * 587) + (b * 114)) / 1000;
-  return luminosidade > 128 ? '#000000' : '#ffffff';
+  const r = parseInt(hex.substring(0, 2), 16), g = parseInt(hex.substring(2, 4), 16), b = parseInt(hex.substring(4, 6), 16);
+  return (((r * 299) + (g * 587) + (b * 114)) / 1000) > 128 ? '#000000' : '#ffffff';
 };
 
 const setupResizeObserver = () => {
   if (resizeObserver) resizeObserver.disconnect();
   resizeObserver = new ResizeObserver((entries) => {
     for (let entry of entries) {
-      const nodeId = entry.target.id.replace('node-', '');
-      const node = nodes.value.find(n => n.id == nodeId);
-      if (node) {
-        const novaLargura = entry.target.offsetWidth;
-        const novaAltura = entry.target.offsetHeight;
-        if (node.largura !== novaLargura || node.altura !== novaAltura) {
-           node.largura = novaLargura;
-           node.altura = novaAltura;
-           if (!draggedNode && !String(node.id).startsWith('temp_')) {
-             clearTimeout(resizeTimeout);
-             resizeTimeout = setTimeout(() => atualizarNode(node), 500); 
-           }
-        }
+      const node = nodes.value.find(n => n.id == entry.target.id.replace('node-', ''));
+      if (node && (node.largura !== entry.target.offsetWidth || node.altura !== entry.target.offsetHeight)) {
+         node.largura = entry.target.offsetWidth; node.altura = entry.target.offsetHeight;
+         if (!draggedNode && !String(node.id).startsWith('temp_')) {
+           clearTimeout(resizeTimeout); resizeTimeout = setTimeout(() => atualizarNode(node), 500); 
+         }
       }
     }
   });
@@ -410,53 +321,38 @@ const setupResizeObserver = () => {
 };
 
 const carregarDados = async () => {
-  const response = await axios.get('/quadro/dados');
-  nodes.value = response.data.nodes;
-  edges.value = response.data.edges || []; 
-  
-  // Tratamos o JSON de pontos para virar array se o banco de dados retornar como string
-  Desenho.value = response.data.Desenho ? response.data.Desenho.map(d => ({
-    ...d,
-    points: typeof d.points === 'string' ? JSON.parse(d.points) : d.points
-  })) : [];
-  
-  nextTick(() => { setupResizeObserver(); });
+  try {
+      const response = await axios.get(`/quadro/${codigoQuadro}/dados`);
+      nodes.value = response.data.nodes; 
+      edges.value = response.data.edges || []; 
+      
+      // Transforma de volta a String em Array
+      desenhos.value = response.data.desenhos ? response.data.desenhos.map(d => ({ 
+          ...d, 
+          points: typeof d.points === 'string' ? JSON.parse(d.points) : d.points 
+      })) : [];
+
+      nextTick(() => { setupResizeObserver(); });
+  } catch (e) {
+      console.error("Erro ao carregar dados", e);
+  }
 };
 
 const criarNode = async () => {
   const idTemporario = 'temp_' + Date.now();
   const novoNode = {
-    id: idTemporario, 
-    titulo: "Nova Ideia",
-    conteudo: "Clique para editar...",
-    cor: "#f1c40f",
-    x: Math.floor(Math.random() * 400) + 100 / zoom.value,
-    y: Math.floor(Math.random() * 300) + 100 / zoom.value,
-    largura: 200, altura: 150, zIndex: ++zIndexGlobal
+    id: idTemporario, titulo: "Nova Ideia", conteudo: "Clique para editar...", cor: "#f1c40f",
+    x: (-pan.value.x + window.innerWidth / 2) / zoom.value, y: (-pan.value.y + window.innerHeight / 2) / zoom.value, largura: 200, altura: 150, zIndex: ++zIndexGlobal
   };
-  nodes.value.push(novoNode);
-  nextTick(() => { setupResizeObserver(); });
+  nodes.value.push(novoNode); nextTick(() => { setupResizeObserver(); });
   try {
-    const resposta = await axios.post('/quadro/node', novoNode);
-    if (resposta.data.node?.id) {
-        const nodeEncontrado = nodes.value.find(n => n.id === idTemporario);
-        if(nodeEncontrado) nodeEncontrado.id = resposta.data.node.id;
-        nextTick(() => { setupResizeObserver(); });
-    }
+    const resposta = await axios.post(`/quadro/${codigoQuadro}/node`, novoNode);
+    if (resposta.data.node?.id) { const nodeEncontrado = nodes.value.find(n => n.id === idTemporario); if(nodeEncontrado) nodeEncontrado.id = resposta.data.node.id; nextTick(() => { setupResizeObserver(); }); }
   } catch (error) { nodes.value = nodes.value.filter(n => n.id !== idTemporario); }
 };
 
-const atualizarNode = async (node) => {
-  if (String(node.id).startsWith('temp_')) return;
-  try { await axios.put(`/quadro/node/${node.id}`, node); } catch (error) {}
-};
-
-const deletarNode = async (nodeId) => {
-  nodes.value = nodes.value.filter(n => n.id !== nodeId);
-  edges.value = edges.value.filter(e => e.source_id !== nodeId && e.target_id !== nodeId); 
-  try { await axios.delete(`/quadro/node/${nodeId}`); } catch (error) { carregarDados(); }
-};
-
+const atualizarNode = async (node) => { if (String(node.id).startsWith('temp_')) return; try { await axios.put(`/quadro/node/${node.id}`, node); } catch (error) {} };
+const deletarNode = async (nodeId) => { nodes.value = nodes.value.filter(n => n.id !== nodeId); edges.value = edges.value.filter(e => e.source_id !== nodeId && e.target_id !== nodeId); try { await axios.delete(`/quadro/node/${nodeId}`); } catch (error) { carregarDados(); } };
 </script>
 
 <style scoped>
@@ -467,7 +363,6 @@ const deletarNode = async (nodeId) => {
 .cursor-default { cursor: default; }
 
 .bloquear-selecao, .bloquear-selecao * { user-select: none !important; }
-
 .modo-caneta .node-wrapper, .modo-pan .node-wrapper { pointer-events: none !important; }
 
 .btn-ui { padding: 10px 15px; cursor: pointer; font-weight: bold; border-radius: 5px; background: #5e90ad; color: white; border: solid 2px #CADACA; box-shadow: 2px 2px 5px rgba(0,0,0,0.3); transition: background 0.3s ease; }

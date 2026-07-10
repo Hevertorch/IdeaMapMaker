@@ -20,6 +20,7 @@ return new class extends Migration
             $table->integer('y')->default(0);
             $table->integer('largura')->default(200); 
             $table->integer('altura')->default(150);  
+            $table->foreignId('quadro_id')->constrained('quadros')->onDelete('cascade');
             $table->timestamps();
         });
     }
