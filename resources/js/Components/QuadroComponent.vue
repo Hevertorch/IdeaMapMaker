@@ -363,12 +363,6 @@ const selecionarNode = (node) => {
   nodeSelecionado.value = node.id; node.zIndex = ++zIndexGlobal;
 };
 
-const corDoTexto = (hexCor) => {
-  if (!hexCor) return '#000000';
-  const hex = hexCor.replace('#', '');
-  const r = parseInt(hex.substring(0, 2), 16), g = parseInt(hex.substring(2, 4), 16), b = parseInt(hex.substring(4, 6), 16);
-  return (((r * 299) + (g * 587) + (b * 114)) / 1000) > 128 ? '#000000' : '#ffffff';
-};
 
 const setupResizeObserver = () => {
   if (resizeObserver) resizeObserver.disconnect();
