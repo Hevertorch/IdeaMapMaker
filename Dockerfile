@@ -33,6 +33,7 @@ RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cac
 
 # CORREÇÃO 2: O script start.sh agora força a leitura das variáveis de ambiente
 RUN echo '#!/bin/bash\n\
+php artisan config:clear\n\
 php artisan config:cache\n\
 php artisan migrate --force\n\
 apache2-foreground' > /usr/local/bin/start.sh
