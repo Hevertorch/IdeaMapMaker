@@ -31,8 +31,10 @@ RUN npm run build
 RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache && \
     chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
 
-# CORREÇÃO 2: O script start.sh agora força a leitura das variáveis de ambiente
+
+# Edite a parte do start.sh para ficar exatamente assim:
 RUN echo '#!/bin/bash\n\
+# Limpa configs antigas e força leitura do ambiente\n\
 php artisan config:clear\n\
 php artisan config:cache\n\
 php artisan migrate --force\n\
