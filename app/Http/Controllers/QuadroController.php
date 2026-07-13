@@ -38,10 +38,12 @@ class QuadroController extends Controller
         $node->quadro_id = $quadro->id; // Vincula ao Quadro atual
         $node->titulo = $request->titulo;
         $node->conteudo = $request->conteudo;
-        $node->x = $request->x;
-        $node->y = $request->y;
-        $node->largura = $request->largura;
-        $node->altura = $request->altura;
+        
+        // CORREÇÃO: Forçando os valores a serem inteiros para o PostgreSQL não falhar
+        $node->x = (int) round($request->x);
+        $node->y = (int) round($request->y);
+        $node->largura = (int) round($request->largura);
+        $node->altura = (int) round($request->altura);
         
         if ($request->has('cor')) {
             $node->cor = $request->cor; 
@@ -63,11 +65,14 @@ class QuadroController extends Controller
         }
         $node->titulo = $request->titulo;
         $node->conteudo = $request->conteudo;
-        $node->x = $request->x;
-        $node->y = $request->y;
         $node->cor = $request->cor;
-        $node->largura = $request->largura;
-        $node->altura = $request->altura;
+        
+        // CORREÇÃO: Forçando os valores a serem inteiros também no update
+        $node->x = (int) round($request->x);
+        $node->y = (int) round($request->y);
+        $node->largura = (int) round($request->largura);
+        $node->altura = (int) round($request->altura);
+        
         $node->save();
         
         return response()->json(['message' => 'Node atualizado com sucesso']);
