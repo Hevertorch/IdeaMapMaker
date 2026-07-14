@@ -26,8 +26,23 @@ class QuadroController extends Controller
         ]);
     }
 
+    public function destroyQuadro($codigo)
+    {
+        $quadro = Quadro::where('codigo', $codigo)->firstOrFail();
+
+        // 1. Apaga todo o conteúdo relacionado ao quadro para não deixar dados órfãos
+        Edge::where('quadro_id', $quadro->id)->delete();
+        Node::where('quadro_id', $quadro->id)->delete();
+        Desenho::where('quadro_id', $quadro->id)->delete();
+        
+        // 2. Apaga o próprio quadro
+        $quadro->delete();
+        
+        return response()->json(['message' => 'Mapa deletado definitivamente']);
+    }
+
     /////////////////////////////////////////////////////////////////////////
-    ////////////////////////// NODES (Post-its)  ///////////////////////////
+    //////////////////////////       NODES       ///////////////////////////
     ////////////////////////////////////////////////////////////////////////
 
     public function storeNode(Request $request, $codigo)

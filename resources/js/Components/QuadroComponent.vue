@@ -30,7 +30,12 @@
             </div>
             <div style="font-size:0.8em; color:#bdc3c7;">Acessado: {{ mapa.data }}</div>
           </div>
-          <button @click="removerDoHistorico(mapa.codigo)" style="background:transparent; border:none; color:#e74c3c; cursor:pointer; font-size: 1.2em;" title="Remover do histórico">🗑️</button>
+          
+          
+          <div style="display: flex; gap: 5px;">
+            <button @click="removerDoHistorico(mapa.codigo)" style="background:transparent; border:none; color:#f39c12; cursor:pointer; font-size: 1.2em;" title="Ocultar do meu histórico (Mantém no servidor)">👁️‍🗨️</button>
+            <button @click="deletarMapa(mapa.codigo)" style="background:transparent; border:none; color:#e74c3c; cursor:pointer; font-size: 1.2em;" title="Apagar definitivamente do servidor">🗑️</button>
+          </div>
         </div>
         
         <div v-if="historicoMapas.length === 0" style="text-align:center; color:#7f8c8d; margin-top:20px;">
@@ -134,6 +139,11 @@
   </div>
 </template>
 
+
+
+
+
+
 <script setup>
 import { ref, onMounted, onUnmounted, nextTick, computed } from 'vue';
 import axios from 'axios';
@@ -170,6 +180,31 @@ const removerDoHistorico = (codigo) => {
   localStorage.setItem('mapmaker_historico', JSON.stringify(historico));
   historicoMapas.value = historico;
 };
+
+
+const deletarMapa = async (codigo) => {
+  const confirmacao = confirm(`ATENÇÃO: Tem certeza que deseja APAGAR DEFINITIVAMENTE o mapa "${codigo}" e todo o seu conteúdo do servidor? Esta ação é irreversível.`);
+  
+  if (confirmacao) {
+    try {
+  
+      await axios.delete(`/quadro/apagar/${codigo}`);
+      
+     
+      removerDoHistorico(codigo);
+      
+      
+      if (codigo === codigoQuadro) {
+        window.location.href = '/';
+      }
+    } catch (error) {
+      console.error("Erro ao deletar mapa", error);
+      alert("Ocorreu um erro ao tentar apagar o mapa do servidor.");
+    }
+  }
+};
+
+
 
 const criarNovoMapa = () => { window.location.href = `/`; };
 const irParaMapa = (codigo) => { window.location.href = `/q/${codigo}`; };
