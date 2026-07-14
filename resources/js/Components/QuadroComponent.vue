@@ -11,6 +11,13 @@
        @wheel.prevent="onWheel"
        style="width: 100vw; height: 100vh; background: #2c3e50; position: relative; overflow: hidden;">
     
+        <!-- texto no canto inferior esquerdo-->
+    
+      <div style="position: absolute; bottom: 10px; left: 10px; color: white; font-size: 0.8em; z-index: 9999; opacity:50%">
+        <span>Talvez algumas alterações demorem aparecer, em caso de travamento ou bug, tente F5</span>
+      </div>
+    
+
     <!-- OVERLAY E SIDEBAR DO HISTÓRICO -->
     <div v-if="mostrarSidebar" class="overlay" @click="mostrarSidebar = false"></div>
     <div class="side-panel" :class="{ 'open': mostrarSidebar }">
