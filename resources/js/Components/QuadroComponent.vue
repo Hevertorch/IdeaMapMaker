@@ -439,7 +439,10 @@ const corDoTexto = (hexCor) => {
 const carregarDados = async () => {
   try {
       const response = await axios.get(`/quadro/${codigoQuadro}/dados`);
-      nodes.value = response.data.nodes; 
+      
+      
+      nodes.value = response.data.nodes.map(n => ({...n, uid: n.id})); 
+      
       edges.value = response.data.edges || []; 
       
       desenhos.value = response.data.desenhos ? response.data.desenhos.map(d => ({ 
@@ -454,14 +457,28 @@ const carregarDados = async () => {
 const criarNode = async () => {
   const idTemporario = 'temp_' + Date.now();
   const novoNode = {
-    id: idTemporario, titulo: "Nova Ideia", conteudo: "Clique para editar...", cor: "#f1c40f",
-    x: (-pan.value.x + window.innerWidth / 2) / zoom.value, y: (-pan.value.y + window.innerHeight / 2) / zoom.value, largura: 200, altura: 150, zIndex: ++zIndexGlobal
+    id: idTemporario, 
+    uid: idTemporario, 
+    titulo: "Nova Ideia", 
+    conteudo: "Clique para editar...", 
+    cor: "#f1c40f",
+    x: (-pan.value.x + window.innerWidth / 2) / zoom.value, 
+    y: (-pan.value.y + window.innerHeight / 2) / zoom.value, 
+    largura: 200, 
+    altura: 150, 
+    zIndex: ++zIndexGlobal
   };
   nodes.value.push(novoNode); nextTick(() => { setupResizeObserver(); });
   try {
     const resposta = await axios.post(`/quadro/${codigoQuadro}/node`, novoNode);
-    if (resposta.data.node?.id) { const nodeEncontrado = nodes.value.find(n => n.id === idTemporario); if(nodeEncontrado) nodeEncontrado.id = resposta.data.node.id; nextTick(() => { setupResizeObserver(); }); }
-  } catch (error) { nodes.value = nodes.value.filter(n => n.id !== idTemporario); }
+    if (resposta.data.node?.id) { 
+        const nodeEncontrado = nodes.value.find(n => n.id === idTemporario); 
+        if(nodeEncontrado) nodeEncontrado.id = resposta.data.node.id; 
+        nextTick(() => { setupResizeObserver(); }); 
+    }
+  } catch (error) { 
+      nodes.value = nodes.value.filter(n => n.id !== idTemporario); 
+  }
 };
 
 const atualizarNode = async (node) => { if (String(node.id).startsWith('temp_')) return; try { await axios.put(`/quadro/node/${node.id}`, node); } catch (error) {} };
